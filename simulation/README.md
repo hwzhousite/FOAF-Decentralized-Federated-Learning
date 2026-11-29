@@ -2,8 +2,6 @@
 
 This folder contains the R scripts for the **"Decentralized Regression"** simulations in the paper's appendix. They compare the proposed **FOAF** gradient-sharing scheme against local learning, gossip learning and centralized federated learning on synthetic regression problems, under several kinds of heterogeneity across participants and several communication networks.
 
-> 中文简介：本文件夹包含论文附录 "Decentralized Regression" 部分的全部 R 模拟代码。每个脚本独立运行，生成论文中对应的一张图：在线性回归和逻辑回归两类任务下，比较 FOAF（邻居梯度共享）、Local Learning、Gossip Learning 与 Centralized FL 的估计偏差、RMSE 和标准差随迭代次数的变化。
-
 ---
 
 ## Folder structure
