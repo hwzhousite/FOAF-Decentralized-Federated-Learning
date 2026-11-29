@@ -5,5 +5,8 @@ __pycache__/
 *.pyc
 
 # Local data and generated results (not distributed with the repo)
-dataset/
+dataset/*.csv
+dataset/*.data
+dataset/*.inter
+dataset/*.zip
 ResultData/

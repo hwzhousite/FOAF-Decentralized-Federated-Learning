@@ -24,6 +24,7 @@ FOAF-Decentralized-Federated-Learning/
 │   │   └── dev/
 │   ├── synthetic/               # Python linear-regression simulations
 │   └── misc/                    # Utilities, profiling, tutorials, MLflow runs
+├── dataset/                     # Data-preparation notebooks (raw and generated CSVs are git-ignored)
 ├── simulation/                  # R scripts: decentralized linear / logistic regression (appendix)
 └── README.md
 ```
@@ -44,7 +45,7 @@ per-user models (MF) + optimizers ───────────────�
 
 | Module | Role |
 |---|---|
-| `src/graphs.py` | Communication networks. `create_graph(graph_type, n_users, seed, order)` builds a **random 2-out**, **random 5-out**, **scale-free** or **cycle** graph. `add_order` expands each node's neighborhood by one hop, so `order=k` means a user shares with neighbors up to *k* hops away (the FOAF "order"). |
+| `src/graphs.py` | Communication networks. `create_graph(graph_type, n_users, seed, order)` builds a **random k-out** (`random_2_out`, `random_5_out`, ...), **scale-free**, **cycle** or **fully connected** graph. `add_order` expands each node's neighborhood by one hop, so `order=k` means a user shares with neighbors up to *k* hops away (the FOAF "order"). |
 | `src/data_utils.py` | Data reading (`read_in_data`) and the **gradient-sharing schemes**, exposed as data loaders through `create_dataloader(df, dl_type, batch_size, p)`. Supported `dl_type`: `oaat` (one rating at a time), `aaat`, `urs` (user-stratified sharing), `userprop` (user-proportional), `rs` (random sampling) and `centralized`. |
 | `src/users.py` | `User` dataclass that holds one participant's local model and optimizer. |
 | `src/models/` | `MatrixFactorization.py` (`MF`, `UMF`, `HMModel`), `GeneralizedMF.py` (generalized and deep MF variants for the deep-learning extension), `BPR.py` (BPR ranking model and its decentralized version), `simple.py` (global-average baseline), `configs.py`. |
@@ -123,17 +124,36 @@ Decentralized linear and logistic regression under homogeneous, heterogeneous an
 
 ---
 
-## Data
+## Data (`dataset/`)
 
-Datasets are **not** included in the repository (`dataset/` and `ResultData/` are git-ignored). Create `dataset/` at the repository root and place the files there:
+Raw data and the generated train/test CSVs are **not** in the repository (`dataset/*.csv` is git-ignored). The `dataset/` folder contains the notebooks that build them. Download the raw files into `dataset/`, run the preparation notebooks from that folder, and the CSVs are written next to them, where every experiment notebook and `src/data_utils.read_in_data` expect them.
 
-| Dataset | Source | Files expected in `dataset/` |
+### Preparation notebooks
+
+| Notebook | Input (place in `dataset/`) | What it does | Output |
+|---|---|---|---|
+| `MovieLens_Data.ipynb` | `ratings.csv`: MovieLens-100K ratings (`u.data` with the header `user_id,item_id,rating,timestamp`) | Random 75/25 train/test split (`random_state=0`). Drops test ratings whose user or item does not appear in training, then re-indexes users and items from 0 (943 users, 1,628 items). | `ml100k_train.csv`, `ml100k_test.csv` |
+| `MovieLens_100_user_Data.ipynb` | `ratings.csv` (as above) | Samples 100 users at random (`seed=0`), then makes a 75/25 split stratified by user, with the same filtering and re-indexing. | `ml100k_100user_train.csv`, `ml100k_100user_test.csv` |
+| `H&M_Data.ipynb` | `transactions_train.csv`, `customers.csv`, `articles.csv` from [Kaggle](https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations) | Keeps the 6 largest product types, customers who bought more than 120 distinct products, and customers from the 5,000 most common postal codes. Articles are mapped to `product_code`. The last 51 weeks form the validation set and earlier weeks the training set. Interactions are counted per (customer, product) as `bought`, validation is restricted to users and items seen in training, and IDs are re-indexed (1,760 customers, 8,618 products). | `hm_train_df.csv`, `hm_val_df.csv` |
+| `hm-data-subset.ipynb` | `hm_train_df.csv`, `hm_val_df.csv` | Builds smaller H&M subsets with 80/20 splits stratified by user (`random_state=1`): the 4,000 most-purchased items; items bought at least 10 times; and 1,200 randomly sampled users (`seed=1`) restricted to items with at least 10 purchases. | `hm_4000_item_subset_{train,test}.csv`, `hm_2881_item_subset_{train,test}.csv`, `hm_subset_{train,test}.csv` |
+| `eda-HM.ipynb` | `hm_train_df.csv` | Quick look at the H&M training data (histogram of `bought`). | none |
+| `ml100k-single_user.ipynb` | `ml100k_train.csv`, `ml100k_test.csv` | Sanity check: trains an MF model on a single user's ratings (local learning), looping over the 50 most and the 50 least active users. | none |
+
+In `H&M_Data.ipynb` and `hm-data-subset.ipynb` some `to_csv` lines are commented out. Uncomment them to write the files.
+
+### Files expected by the experiments
+
+| File(s) | Used by | Produced by |
 |---|---|---|
-| MovieLens-100K | <https://grouplens.org/datasets/movielens/100k/> | `u.data`, `ml100k_train.csv`, `ml100k_test.csv`, `ml100k_train_seed10.csv`, `ml100k_test_seed10.csv` |
-| MovieLens-1M | <https://grouplens.org/datasets/movielens/1m/> | `ml-1m_train.csv`, `ml-1m_test.csv` |
-| H&M Personalized Fashion | <https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations> | `hm_train_df.csv`, `hm_val_df.csv` (and the subset files used by `read_in_data`) |
+| `ml100k_train.csv`, `ml100k_test.csv` | Most ML100K notebooks, `read_in_data("ML100K")` | `MovieLens_Data.ipynb` |
+| `ml100k_train_seed10.csv`, `ml100k_test_seed10.csv` | `(3) Sota`, `(4) communication-Random_*`, `(5) Centralized`, `(5) DMF*`, order and direction notebooks | No notebook in `dataset/` produces these. The name suggests the same split as `MovieLens_Data.ipynb` with seed 10. |
+| `ml100k_100user_{train,test}.csv` | `read_in_data("ML100K_100")`, `91-bpr-decentralized` | `MovieLens_100_user_Data.ipynb` |
+| `u.data` | `(5) dgrec`, `Sota Centalized Learning` | Raw MovieLens-100K file from <https://grouplens.org/datasets/movielens/100k/> |
+| `hm_train_df.csv`, `hm_val_df.csv` | All H&M notebooks, `read_in_data("HM")` | `H&M_Data.ipynb` |
+| `hm_*_subset_{train,test}.csv` | `read_in_data("HM_4000" / "HM_2881" / "HM_SUBSET")` | `hm-data-subset.ipynb` |
+| `ml-1m_train.csv`, `ml-1m_test.csv` | `code/ml1m/` notebooks | No notebook in `dataset/`. Apply the `MovieLens_Data.ipynb` steps to MovieLens-1M (<https://grouplens.org/datasets/movielens/1m/>). |
 
-The train/test CSVs have the columns `user_id`, `item_id`, `rating`. Plotting notebooks (`graph_random2out`, `order_plot`, `direct_undirec_graph`, `graph over method time`) read result tables from `ResultData/`; copy the CSVs written by the training notebooks there first.
+All rating files use the columns `user_id`, `item_id`, `rating`. The H&M files use `customer_id`, `product_code`, `bought`, or `user_id`, `item_id`, `bought` for the subsets. Plotting notebooks (`graph_random2out`, `order_plot`, `direct_undirec_graph`, `graph over method time`) read result tables from `ResultData/`. Copy the CSVs written by the training notebooks there first.
 
 ---
 
@@ -152,7 +172,7 @@ Then open any notebook under `code/`. To reproduce Table 1 (FOAF), run `code/ml1
 
 The MLflow scripts can also be run from the command line at the repository root, for example `python -m src.experiments.decentralized_mf --help`.
 
-The R simulations need R with `igraph`, `ggplot2` and `patchwork`; see `simulation/README.md`.
+The R simulations need R with `dplyr`, `tidyr`, `ggplot2`, `patchwork`, `igraph`, `ggraph` and `tidygraph`; see `simulation/README.md`.
 
 ---
 
@@ -160,3 +180,4 @@ The R simulations need R with `igraph`, `ggplot2` and `patchwork`; see `simulati
 
 - `code/ml100k/baselines_federated/FedGNN.ipynb` is empty.
 - A few notebooks depend on files that are not in the repository (`ml-1m.inter`, `cent-mf-ml100k.pth`, profiler outputs, `ResultData/` tables).
+- The `ml100k_*_seed10.csv` and `ml-1m_*.csv` splits have no preparation notebook in `dataset/`.
