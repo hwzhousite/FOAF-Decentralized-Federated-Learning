@@ -1,0 +1,9 @@
+# OS / editor
+.DS_Store
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+
+# Local data and generated results (not distributed with the repo)
+dataset/
+ResultData/
