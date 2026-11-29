@@ -98,7 +98,7 @@ All notebooks start by moving the working directory to the repository root (they
 
 ### `code/ml1m/`: MovieLens-1M
 
-`(6) 1M-communication-{Random_2_out, Random_5_out, Cycle, Scale_Free}`, `(6) 1M-Random_2_out`, `(6) Centralized`, `(6) DMF`, `(6) Graph Communication`, `(4) Centralized`, `RFRec`, `RFRecF`, `SVD++`, `test`. These repeat the ML100K communication and baseline experiments on MovieLens-1M. They read `dataset/ml-1m_{train,test}.csv` (the RFRec / SVD++ notebooks read `ml-1m.inter` from their own folder).
+`(6) 1M-communication-{Random_2_out, Random_5_out, Cycle, Scale_Free}`, `(6) 1M-Random_2_out`, `(6) Centralized`, `(6) DMF`, `(6) Graph Communication`, `(4) Centralized`, `RFRec`, `RFRecF`, `SVD++`, `test`. These repeat the ML100K communication and baseline experiments on MovieLens-1M. They read `dataset/ml-1m_{train,test}.csv`, built by `dataset/MovieLens1Million_Data.ipynb` (the RFRec / SVD++ notebooks read `ml-1m.inter` from their own folder).
 
 ### `code/hm/`: H&M Personalized Fashion
 
@@ -126,34 +126,45 @@ Decentralized linear and logistic regression under homogeneous, heterogeneous an
 
 ## Data (`dataset/`)
 
-Raw data and the generated train/test CSVs are **not** in the repository (`dataset/*.csv` is git-ignored). The `dataset/` folder contains the notebooks that build them. Download the raw files into `dataset/`, run the preparation notebooks from that folder, and the CSVs are written next to them, where every experiment notebook and `src/data_utils.read_in_data` expect them.
+The `dataset/` folder holds the data-preparation notebooks. The raw data and the generated train/test files are **not** committed (`dataset/*.csv`, `*.data`, `*.inter` and `*.zip` are git-ignored). Download the raw files into `dataset/` and run the preparation notebooks there. They write the CSVs next to themselves, where the experiment notebooks and `src/data_utils.read_in_data` expect them.
+
+### Raw data to download
+
+| Dataset | Source | Files to place in `dataset/` |
+|---|---|---|
+| MovieLens-100K | <https://grouplens.org/datasets/movielens/100k/> | `u.data` (tab-separated: user, item, rating, timestamp) |
+| MovieLens-1M | <https://grouplens.org/datasets/movielens/1m/> | `ml-1m.inter` (the RecBole atomic-file version of the ratings, with the header `user_id:token item_id:token rating:float timestamp:float`) |
+| H&M Personalized Fashion | <https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations> | `transactions_train.csv`, `customers.csv`, `articles.csv` |
 
 ### Preparation notebooks
 
-| Notebook | Input (place in `dataset/`) | What it does | Output |
+| Notebook | Input | What it does | Output |
 |---|---|---|---|
-| `MovieLens_Data.ipynb` | `ratings.csv`: MovieLens-100K ratings (`u.data` with the header `user_id,item_id,rating,timestamp`) | Random 75/25 train/test split (`random_state=0`). Drops test ratings whose user or item does not appear in training, then re-indexes users and items from 0 (943 users, 1,628 items). | `ml100k_train.csv`, `ml100k_test.csv` |
-| `MovieLens_100_user_Data.ipynb` | `ratings.csv` (as above) | Samples 100 users at random (`seed=0`), then makes a 75/25 split stratified by user, with the same filtering and re-indexing. | `ml100k_100user_train.csv`, `ml100k_100user_test.csv` |
-| `H&M_Data.ipynb` | `transactions_train.csv`, `customers.csv`, `articles.csv` from [Kaggle](https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations) | Keeps the 6 largest product types, customers who bought more than 120 distinct products, and customers from the 5,000 most common postal codes. Articles are mapped to `product_code`. The last 51 weeks form the validation set and earlier weeks the training set. Interactions are counted per (customer, product) as `bought`, validation is restricted to users and items seen in training, and IDs are re-indexed (1,760 customers, 8,618 products). | `hm_train_df.csv`, `hm_val_df.csv` |
-| `hm-data-subset.ipynb` | `hm_train_df.csv`, `hm_val_df.csv` | Builds smaller H&M subsets with 80/20 splits stratified by user (`random_state=1`): the 4,000 most-purchased items; items bought at least 10 times; and 1,200 randomly sampled users (`seed=1`) restricted to items with at least 10 purchases. | `hm_4000_item_subset_{train,test}.csv`, `hm_2881_item_subset_{train,test}.csv`, `hm_subset_{train,test}.csv` |
+| `MovieLens100K_Data.ipynb` | `u.data` | Random 75/25 train/test split of the ratings (`random_state=10`). Drops test ratings whose user or item is not in the training set, then re-indexes users and items from 0 (943 users, 1,628 items). | `ml100k_train_seed10.csv`, `ml100k_test_seed10.csv` |
+| `MovieLens_100_user_Data.ipynb` | `ratings.csv` (MovieLens-100K ratings with the header `user_id,item_id,rating,timestamp`) | Samples 100 users at random (`seed=0`), then makes a 75/25 split stratified by user, with the same filtering and re-indexing. | `ml100k_100user_train.csv`, `ml100k_100user_test.csv` |
+| `MovieLens1Million_Data.ipynb` | `ml-1m.inter` | The same procedure on MovieLens-1M (`random_state=0`; 6,040 users, 3,664 items). | `ml-1m_train.csv`, `ml-1m_test.csv` |
+| `H&M_Data.ipynb` | `transactions_train.csv`, `customers.csv`, `articles.csv` | Maps articles to `product_code`. Keeps the 6 largest product types, customers who bought more than 120 distinct products, and customers from the 5,000 most common postal codes. The last 51 weeks become the validation set and the earlier weeks the training set. Purchases are counted per (customer, product) as `bought`, validation keeps only users and items seen in training, and IDs are re-indexed (1,760 customers, 8,618 products). | `hm_train_df.csv`, `hm_val_df.csv` |
+| `hm-data-subset.ipynb` | `hm_train_df.csv`, `hm_val_df.csv` | Builds smaller H&M subsets with 80/20 splits stratified by user (`random_state=1`): the 4,000 most-purchased items; the items bought at least 10 times; and 1,200 randomly sampled users (`seed=1`) restricted to items with at least 10 purchases. | `hm_4000_item_subset_{train,test}.csv`, `hm_2881_item_subset_{train,test}.csv`, `hm_subset_{train,test}.csv` |
 | `eda-HM.ipynb` | `hm_train_df.csv` | Quick look at the H&M training data (histogram of `bought`). | none |
-| `ml100k-single_user.ipynb` | `ml100k_train.csv`, `ml100k_test.csv` | Sanity check: trains an MF model on a single user's ratings (local learning), looping over the 50 most and the 50 least active users. | none |
+| `ml100k-single_user.ipynb` | `ml100k_train.csv`, `ml100k_test.csv` | Sanity check: trains an MF model on one user's ratings only (local learning), looping over the 50 most and the 50 least active users. | none |
 
 In `H&M_Data.ipynb` and `hm-data-subset.ipynb` some `to_csv` lines are commented out. Uncomment them to write the files.
 
-### Files expected by the experiments
+### Files used by the experiments
 
 | File(s) | Used by | Produced by |
 |---|---|---|
-| `ml100k_train.csv`, `ml100k_test.csv` | Most ML100K notebooks, `read_in_data("ML100K")` | `MovieLens_Data.ipynb` |
-| `ml100k_train_seed10.csv`, `ml100k_test_seed10.csv` | `(3) Sota`, `(4) communication-Random_*`, `(5) Centralized`, `(5) DMF*`, order and direction notebooks | No notebook in `dataset/` produces these. The name suggests the same split as `MovieLens_Data.ipynb` with seed 10. |
+| `ml100k_train_seed10.csv`, `ml100k_test_seed10.csv` | `(3) Sota`, `(4) communication-Random_*`, `(5) Centralized`, `(5) DMF*`, `12-centralized`, `Centralized_MF_Corrected`, order and direction notebooks | `MovieLens100K_Data.ipynb` |
+| `ml100k_train.csv`, `ml100k_test.csv` | `foaf_main/`, `(4) communication-{Cycle, Scale_Free}`, `(5) decentral communication`, `dev/` notebooks, `read_in_data("ML100K")` | Same procedure as `MovieLens100K_Data.ipynb` with `random_state=0` |
 | `ml100k_100user_{train,test}.csv` | `read_in_data("ML100K_100")`, `91-bpr-decentralized` | `MovieLens_100_user_Data.ipynb` |
-| `u.data` | `(5) dgrec`, `Sota Centalized Learning` | Raw MovieLens-100K file from <https://grouplens.org/datasets/movielens/100k/> |
+| `u.data` | `(5) dgrec`, `Sota Centalized Learning` | Raw MovieLens-100K file |
+| `ml-1m_train.csv`, `ml-1m_test.csv` | `code/ml1m/` notebooks | `MovieLens1Million_Data.ipynb` |
 | `hm_train_df.csv`, `hm_val_df.csv` | All H&M notebooks, `read_in_data("HM")` | `H&M_Data.ipynb` |
 | `hm_*_subset_{train,test}.csv` | `read_in_data("HM_4000" / "HM_2881" / "HM_SUBSET")` | `hm-data-subset.ipynb` |
-| `ml-1m_train.csv`, `ml-1m_test.csv` | `code/ml1m/` notebooks | No notebook in `dataset/`. Apply the `MovieLens_Data.ipynb` steps to MovieLens-1M (<https://grouplens.org/datasets/movielens/1m/>). |
 
-All rating files use the columns `user_id`, `item_id`, `rating`. The H&M files use `customer_id`, `product_code`, `bought`, or `user_id`, `item_id`, `bought` for the subsets. Plotting notebooks (`graph_random2out`, `order_plot`, `direct_undirec_graph`, `graph over method time`) read result tables from `ResultData/`. Copy the CSVs written by the training notebooks there first.
+`ml100k_train_all.csv` / `ml100k_test_all.csv` (a 75/25 split without the test-set filtering) may also be in `dataset/`, but no notebook in the repository reads them.
+
+All MovieLens files use the columns `user_id`, `item_id`, `rating`. The H&M files use `customer_id`, `product_code`, `bought` (or `user_id`, `item_id`, `bought` for the subsets). Plotting notebooks (`graph_random2out`, `order_plot`, `direct_undirec_graph`, `graph over method time`) read result tables from `ResultData/`. Copy the CSVs written by the training notebooks there first.
 
 ---
 
@@ -179,5 +190,5 @@ The R simulations need R with `dplyr`, `tidyr`, `ggplot2`, `patchwork`, `igraph`
 ## Known gaps
 
 - `code/ml100k/baselines_federated/FedGNN.ipynb` is empty.
-- A few notebooks depend on files that are not in the repository (`ml-1m.inter`, `cent-mf-ml100k.pth`, profiler outputs, `ResultData/` tables).
-- The `ml100k_*_seed10.csv` and `ml-1m_*.csv` splits have no preparation notebook in `dataset/`.
+- A few notebooks depend on files that are not in the repository (`cent-mf-ml100k.pth`, profiler outputs, `ResultData/` tables).
+- `ml100k_train.csv` / `ml100k_test.csv` (seed 0) have no preparation notebook of their own; `MovieLens100K_Data.ipynb` with `random_state=0` reproduces the procedure.
