@@ -11,19 +11,15 @@ This repository contains the reusable Python package (`src/`), the Jupyter noteb
 ```
 FOAF-Decentralized-Federated-Learning/
 ├── src/                         # Reusable Python package (models, graphs, data loaders, training loops)
-├── code/                        # Experiment notebooks, grouped by dataset and experiment
+├── code/                        # Experiment notebooks, grouped by dataset
 │   ├── ml100k/                  # MovieLens-100K (main paper experiments)
-│   │   ├── foaf_main/
+│   │   ├── foaf_main/           # FOAF on the four graphs
 │   │   ├── sharing_communication/
-│   │   ├── baselines/
-│   │   ├── baselines_federated/
+│   │   ├── baselines/           # Centralized, decentralized and federated baselines
 │   │   ├── order_and_direction/
 │   │   └── dev/
 │   ├── ml1m/                    # MovieLens-1M
-│   ├── hm/                      # H&M Personalized Fashion transactions
-│   │   └── dev/
-│   ├── synthetic/               # Python linear-regression simulations
-│   └── misc/                    # Utilities, profiling, tutorials, MLflow runs
+│   └── hm/                      # H&M Personalized Fashion: FOAF and all baselines on the sampled subset
 ├── dataset/                     # Data-preparation notebooks (raw and generated CSVs are git-ignored)
 ├── simulation/                  # R scripts: decentralized linear / logistic regression (appendix)
 └── README.md
@@ -74,7 +70,7 @@ results = decentralized_train_n_epochs(user_models, train_loader, val_loader, ep
 
 ## Experiments (`code/`)
 
-All notebooks start by moving the working directory to the repository root (they walk up until they find `src/`), so they can be opened from any subfolder and import `src` directly. Data are read from `dataset/` and most results are written to the repository root or to `ResultData/`.
+Most FOAF notebooks start by moving the working directory to the repository root so that they can import `src` and read from `dataset/`. Several of the newer baseline notebooks instead set an absolute data path at the top (`SAMPLED_DATA_DIR` or `DATA_DIR`); change that line to your own path before running them (see [Known gaps](#known-gaps)).
 
 ### `code/ml100k/`: MovieLens-100K (main paper)
 
@@ -85,16 +81,33 @@ All notebooks start by moving the working directory to the repository root (they
 | | `(4) communication`, `(4) Decentralized communication Check`, `(5) decentral communication` | Development and checks of the communication-count logic. | Support |
 | | `graph_random2out` | Plots RMSE vs. cumulative communication cost and vs. time for all methods on one graph. | Fig. 3 |
 | | `graph over method time` | RMSE vs. time and cost per sharing scheme across graphs. | Supplementary plots |
-| `baselines/` | `(5) Centralized`, `(5) Centralized Sample`, `Centralized_MF_Corrected`, `Centralized_modified`, `Sota Centalized Learning` | Centralized MF (CMF) baselines. `(5) Centralized` writes `central.csv` for Fig. 3. | Table 1 (CMF), Fig. 3 |
-| | `(5) DMF`, `(5) DMF_modified_communication`, `DS Script` | Decentralized MF baseline (DMF); the `_modified_communication` version logs communication bytes and writes `dmf.csv`. | Table 1 (DMF), Fig. 3 |
-| | `(5) Gossip Learning` | Gossip-learning baseline. | Table 1 (GL) |
-| | `(5) Decentral`, `(5) dgrec` | Self-contained FOAF and gossip prototypes. | Not in the paper |
-| | `centralized_mf_mlflow_comm.py`, `u.data` | Centralized MF with communication logging to MLflow; raw MovieLens-100K ratings. | Support |
-| `baselines_federated/` | `FCF`, `FedNCF`, `RFRec`, `RFRecF`, `PMF`, `SVD++`, `Sota Centalized Learning`, `Privacy Preserving Point-of-Interest`, `FedGNN` (empty) | Federated and centralized state-of-the-art baselines. Has its own `u.data`, `ml-100k.inter` and a `README.md` crediting the RFRec/RFRecF source. | Table 1 (FCF, FedNCF, RFRec, RFRecF, CPMF, CSVD++) |
+| `baselines/` | see the table below | One notebook per baseline method. | Table 1 baselines, Fig. 3 |
 | `order_and_direction/` | `order_exploration`, `order_plot` | Trains FOAF with orders 1 to 5 and plots RMSE vs. time, directed vs. undirected. | Appendix order figure |
 | | `order_derivative` | 10-node toy example: sharing edges per order, 1st and 2nd derivatives, network drawings, LaTeX table. Output: `neighbor_sharing_analysis.png`. | Appendix order statistics |
 | | `direct_undirect`, `direct_undirec_graph` | FOAF on directed vs. undirected graphs and the corresponding plot. | Appendix order figure (input) |
 | `dev/` | `05`, `06`, `07`, `12`, `90`, `91` | Development notebooks: decentralized MF on ML100K, hierarchical data loaders, centralized MF debugging, BPR dataset and decentralized BPR. | Development |
+
+#### `code/ml100k/baselines/`
+
+| Notebook | Method | Setting | Data it reads |
+|---|---|---|---|
+| `Centralized` | Centralized matrix factorization (CMF); writes `central.csv` for Fig. 3 | Centralized | `dataset/ml100k_{train,test}_seed10.csv` |
+| `Centalized Learning` | Centralized MF with a grid search over `n_factors`, `lr`, `weight_decay` | Centralized | `dataset/u.data` |
+| `PMF` | Probabilistic matrix factorization (CPMF) | Centralized | `ml-100k.inter` (in this folder) |
+| `SVD++` | SVD++ (CSVD++) | Centralized | `u.data` (in this folder) |
+| `DMF` | Decentralized MF on a random 2-out graph (uses `src.graphs`) | Decentralized | `dataset/ml100k_{train,test}_seed10.csv` |
+| `Gossip Learning` | Gossip learning (GL) with a hyperparameter grid | Decentralized | `code/ml100k/baselines/u.data` |
+| `LL` | Local learning: each user trains a private MF model on their own ratings, no communication; writes `ll_ml100k.csv` | Local | `u.data` via `DATA_DIR` |
+| `ML100K_FedAvg` | Federated averaging (FedAvg): random client subset per round, server averages all parameters weighted by local data size | Federated | `u.data` via `DATA_DIR` |
+| `FCF` | Federated collaborative filtering; also reports HR@10 and NDCG@10 | Federated | `dataset/ml100k_{train,test}.csv` |
+| `FedNCF` | Federated neural collaborative filtering | Federated | `dataset/ml100k_{train,test}.csv` |
+| `FedGNN` | Federated GNN: two-layer bipartite GNN, item embeddings aggregated by the server, user embeddings stay local | Federated | `u.data` via `DATA_DIR` |
+| `RFRec`, `RFRecF` | Regularized federated recommendation and its fair variant | Federated | `dataset/ml100k_{train,test}.csv` |
+| `Privacy Preserving Point-of-Interest` | Privacy-preserving POI recommendation baseline | Federated | `u.data` (in this folder) |
+
+`u.data` and `ml-100k.inter` in this folder are copies of the raw MovieLens-100K ratings. The RFRec and RFRecF implementations follow the code of [*Efficient and Robust Regularized Federated Recommendation*](https://arxiv.org/abs/2411.01540) (CIKM 2024).
+
+`LL`, `ML100K_FedAvg` and `FedGNN` were adapted from the H&M versions in `code/hm/`. So far they have only been smoke-tested, so the outputs saved in them are not final results.
 
 ### `code/ml1m/`: MovieLens-1M
 
@@ -102,21 +115,23 @@ All notebooks start by moving the working directory to the repository root (they
 
 ### `code/hm/`: H&M Personalized Fashion
 
-| Notebook | What it does |
-|---|---|
-| `(8) HM-random-2-out` | FOAF on the H&M data, random 2-out graph. |
-| `Decentralized_Method` | Decentralized MF on H&M. |
-| `FedAvg` | Federated averaging (FL) baseline. |
-| `SVD_Gossip_Learning` | Gossip-learning (GL) baseline. |
-| `dev/01`–`04`, `dev/08` | Development: first decentralized MF implementation, decentralized BPR, generalized (deep) MF, per-user model size, data-loader comparison. |
+All notebooks with the prefix `8` run on the same sampled H&M subset, `hm_subset_train.csv` / `hm_subset_test.csv` (1,200 random users, items with at least 10 purchases), built by `hm-data-subset.ipynb`. The target is the purchase count `bought`. Each notebook splits a validation set off the training file and reports test RMSE (and MAE for most).
 
-### `code/synthetic/`: Python regression simulations
-
-`(7) Case 1`, `(7) Case 1_1`, `(7) Centralized`, `(7) Simulation`. PyTorch linear-regression simulations of decentralized gradient descent with neighbor sampling vs. centralized training on different topologies. They are the Python counterpart of the R simulations in `simulation/`.
-
-### `code/misc/`
-
-`09-profiler` (cProfile results), `10-number-of-parameters`, `11-graphs` (visual checks of the graph generators and `add_order`), `Linear Model` (empty), `pytorch-tutorial/`, `results.md` (notes on early runs), and `mlruns/` (MLflow runs from `centralized_mf_mlflow_comm.py`).
+| Notebook | Method | Setting |
+|---|---|---|
+| `8 rs-ML100K-{random_2_out, random_5_out, scale free, cycle}` | FOAF with random-sampling sharing on each of the four graphs (the file names still say ML100K, but they run on H&M) | Decentralized (FOAF) |
+| `8_Centralized_MF_HM` | Centralized MF with a grid search; writes `cmf_hm.csv` | Centralized |
+| `8_PMF_HM` | Probabilistic matrix factorization | Centralized |
+| `8_SVD_HM` | SVD++ | Centralized |
+| `8_DMF_HM` | Decentralized MF on a random 2-out graph; writes `dmf_hm.csv` | Decentralized |
+| `8_Gossip_Learning_HM` | Gossip learning on a random 2-out graph, with a grid search | Decentralized |
+| `8_LL_HM` | Local learning, one private MF model per user; writes `ll_hm.csv` | Local |
+| `8_FedAvg_HM` | Federated averaging | Federated |
+| `8_FCF_HM` | Federated collaborative filtering; also reports HR@10 and NDCG@10 | Federated |
+| `8_FedNCF_HM` | Federated neural collaborative filtering | Federated |
+| `8_FedGNN_HM` | Federated GNN | Federated |
+| `8_RFRec_HM`, `8 RFRecF_HM` | Regularized federated recommendation and its fair variant | Federated |
+| `H&M_Data`, `hm-data-subset`, `hm-data-subset_test` | Copies of the H&M preparation notebooks used for this experiment (they differ slightly from the versions in `dataset/`) | Data |
 
 ### `simulation/`: R regression simulations (appendix)
 
@@ -154,13 +169,14 @@ In `H&M_Data.ipynb` and `hm-data-subset.ipynb` some `to_csv` lines are commented
 
 | File(s) | Used by | Produced by |
 |---|---|---|
-| `ml100k_train_seed10.csv`, `ml100k_test_seed10.csv` | `(3) Sota`, `(4) communication-Random_*`, `(5) Centralized`, `(5) DMF*`, `12-centralized`, `Centralized_MF_Corrected`, order and direction notebooks | `MovieLens100K_Data.ipynb` |
-| `ml100k_train.csv`, `ml100k_test.csv` | `foaf_main/`, `(4) communication-{Cycle, Scale_Free}`, `(5) decentral communication`, `dev/` notebooks, `read_in_data("ML100K")` | Same procedure as `MovieLens100K_Data.ipynb` with `random_state=0` |
+| `ml100k_train_seed10.csv`, `ml100k_test_seed10.csv` | `(3) Sota`, `(4) communication-Random_*`, `baselines/Centralized`, `baselines/DMF`, `12-centralized`, order and direction notebooks | `MovieLens100K_Data.ipynb` |
+| `ml100k_train.csv`, `ml100k_test.csv` | `foaf_main/`, `(4) communication-{Cycle, Scale_Free}`, `(5) decentral communication`, `baselines/{FCF, FedNCF, RFRec, RFRecF}`, `dev/` notebooks, `read_in_data("ML100K")` | Same procedure as `MovieLens100K_Data.ipynb` with `random_state=0` |
 | `ml100k_100user_{train,test}.csv` | `read_in_data("ML100K_100")`, `91-bpr-decentralized` | `MovieLens_100_user_Data.ipynb` |
-| `u.data` | `(5) dgrec`, `Sota Centalized Learning` | Raw MovieLens-100K file |
+| `u.data` | `baselines/Centalized Learning` (from `dataset/`); the other `baselines/` notebooks use the copy in their own folder | Raw MovieLens-100K file |
 | `ml-1m_train.csv`, `ml-1m_test.csv` | `code/ml1m/` notebooks | `MovieLens1Million_Data.ipynb` |
-| `hm_train_df.csv`, `hm_val_df.csv` | All H&M notebooks, `read_in_data("HM")` | `H&M_Data.ipynb` |
-| `hm_*_subset_{train,test}.csv` | `read_in_data("HM_4000" / "HM_2881" / "HM_SUBSET")` | `hm-data-subset.ipynb` |
+| `hm_train_df.csv`, `hm_val_df.csv` | `hm-data-subset.ipynb`, `read_in_data("HM")` | `H&M_Data.ipynb` |
+| `hm_subset_{train,test}.csv` | All `code/hm/8*` notebooks, `read_in_data("HM_SUBSET")` | `hm-data-subset.ipynb` |
+| `hm_4000_item_subset_*`, `hm_2881_item_subset_*` | `read_in_data("HM_4000" / "HM_2881")` | `hm-data-subset.ipynb` |
 
 `ml100k_train_all.csv` / `ml100k_test_all.csv` (a 75/25 split without the test-set filtering) may also be in `dataset/`, but no notebook in the repository reads them.
 
@@ -179,7 +195,7 @@ pip install "ray[tune]"
 jupyter lab
 ```
 
-Then open any notebook under `code/`. To reproduce Table 1 (FOAF), run `code/ml100k/foaf_main/(2) rs-ML100K-*.ipynb`. For Table 2 and Fig. 3, run the four `code/ml100k/sharing_communication/(4) communication-*.ipynb` notebooks, `code/ml100k/baselines/(5) Centralized.ipynb` and `(5) DMF_modified_communication.ipynb`, then `graph_random2out.ipynb`.
+Then open any notebook under `code/`. To reproduce Table 1 (FOAF), run `code/ml100k/foaf_main/(2) rs-ML100K-*.ipynb`. For Table 2 and Fig. 3, run the four `code/ml100k/sharing_communication/(4) communication-*.ipynb` notebooks and `code/ml100k/baselines/Centralized.ipynb`, then `graph_random2out.ipynb`. The baselines in Table 1 are the notebooks in `code/ml100k/baselines/`, and the H&M results come from `code/hm/`.
 
 The MLflow scripts can also be run from the command line at the repository root, for example `python -m src.experiments.decentralized_mf --help`.
 
@@ -189,6 +205,9 @@ The R simulations need R with `dplyr`, `tidyr`, `ggplot2`, `patchwork`, `igraph`
 
 ## Known gaps
 
-- `code/ml100k/baselines_federated/FedGNN.ipynb` is empty.
-- A few notebooks depend on files that are not in the repository (`cent-mf-ml100k.pth`, profiler outputs, `ResultData/` tables).
+- Many notebooks in `code/hm/` and the new `LL`, `ML100K_FedAvg` and `FedGNN` notebooks in `code/ml100k/baselines/` set an absolute data path at the top (`SAMPLED_DATA_DIR` / `DATA_DIR`), and some `code/hm/` notebooks `chdir` to an absolute repository path. Change these to your own paths before running.
+- `code/hm/8_FedGNN_HM.ipynb` looks degenerate: validation RMSE stays at 11.09 from the first rounds on, and test RMSE is 11.10. `code/hm/8_RFRec_HM.ipynb` also ends far above the other baselines (test RMSE 9.05). Both need checking before their numbers are used.
+- `code/ml100k/baselines/{LL, ML100K_FedAvg, FedGNN}` have only been smoke-tested; their saved outputs are not final results.
+- The `dmf` curve in Fig. 3 (`graph_random2out`) came from a DMF notebook with communication logging that is no longer in `code/` (it writes `dmf.csv`). It is still in the git history as `code/ml100k/baselines/(5) DMF_modified_communication.ipynb`; the current `baselines/DMF` reports test RMSE only.
+- A few notebooks depend on files that are not in the repository (`cent-mf-ml100k.pth`, `ResultData/` tables).
 - `ml100k_train.csv` / `ml100k_test.csv` (seed 0) have no preparation notebook of their own; `MovieLens100K_Data.ipynb` with `random_state=0` reproduces the procedure.
